@@ -23,11 +23,13 @@ In `codex review` or a `codex exec` invocation started with a review request, re
 
 ## Run the reviewer
 
-Use only Claude Code CLI with `claude-opus-5-5`, effort `high`, through the Claude subscription. Run `claude auth status` from the temporary review directory outside Git and confirm subscription authentication. Check that API credentials or alternate provider settings do not override it. Never launch Codex to review its own work.
+Launch the review directly with the local Claude Code CLI from a shell, including inside T3 Code. Use `claude-opus-5-5`, effort `high`, through the Claude subscription. The command below disables tools with `--tools ''`. T3's delegated Claude provider options do not control this launch.
+
+From the temporary review directory outside Git, locate the CLI with `command -v claude`. If it is missing from the agent's PATH, check in the user's normal interactive login shell (for example, `"$SHELL" -lic 'command -v claude'`). If the check reports an alias or function, resolve it to the Claude Code executable. If the CLI is found only in that shell, use that shell for the remaining checks and the review command. In the shell that will launch the review, run `claude auth status`, confirm subscription authentication, and check that API credentials or alternate provider settings do not override it. Never launch Codex to review its own work.
 
 Use the standing authorization and data-sharing requirements in the shared Reviewer access rule (`~/.local/share/agent-settings-active/rules/review-procedure.md`) for the Claude Code CLI channel specified above, with tools disabled.
 
-Save the prepared input at an absolute path in `review_input`. From the review directory, run:
+Once authentication and reviewer access are confirmed, save the prepared input at an absolute path in `review_input` and run the review command from the temporary review directory:
 
 ```sh
 claude -p --safe-mode --strict-mcp-config --tools '' --no-session-persistence \
@@ -38,7 +40,7 @@ claude -p --safe-mode --strict-mcp-config --tools '' --no-session-persistence \
 
 The reviewer works from stdin with tools disabled. Wait for its result before passing the review gate. Allow up to 15 minutes and treat a timeout as an unavailable result.
 
-If Claude CLI is unavailable, report why. This includes a missing command, unavailable login, a usage limit, unavailable model, timeout, or an error without a result. Pause high-risk execution until independent review is complete. Continue permitted local work and report which review is pending. Wait for the required independent review before passing a commit, push or MR/PR gate or installing or syncing instructions, configuration or hooks to their active location. Do not substitute another model or agent.
+Establish CLI unavailability from the shell checks above or an actual review attempt. Causes include a missing command, failed or non-subscription login, a usage limit, an unavailable model, timeout, or exit without a review result. Report the failed check or invocation and its observed outcome. If the shell itself is unavailable or denies the command, name the missing capability or report the denial. Pause high-risk execution until independent review is complete. Continue permitted local work and report which review is pending. Wait for the required independent review before passing a commit, push or MR/PR gate or installing or syncing instructions, configuration or hooks to their active location. Do not substitute another model or agent.
 
 ## Keep the reviewed material pinned
 
