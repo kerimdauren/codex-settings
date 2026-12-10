@@ -2,6 +2,8 @@
 
 ## When independent review is required
 
+Apply the [shared independent review waiver rule](~/.local/share/agent-settings-active/rules/review-procedure.md#independent-review-waiver) before these review requirements. Run the required reviews below for work outside a valid waiver.
+
 1. **Local code changes.** After finishing the changes in a Git repository and before any commit or push, review the complete task diff, including staged and unstaged changes and task-owned untracked files.
 2. **Implementation plans.** Review before presenting a plan for approval, including plan mode or a plan the user asked for. A short progress checklist needs no review.
 3. **MR or PR creation.** Review the whole branch against its target before creating the MR or PR. Follow the branch verification procedure below.
@@ -40,7 +42,7 @@ claude -p --safe-mode --strict-mcp-config --tools '' --no-session-persistence \
 
 The reviewer works from stdin with tools disabled. Wait for its result before passing the review gate. Allow up to 15 minutes and treat a timeout as an unavailable result.
 
-Establish CLI unavailability from the shell checks above or an actual review attempt. Causes include a missing command, failed or non-subscription login, a usage limit, an unavailable model, timeout, or exit without a review result. Report the failed check or invocation and its observed outcome. If the shell itself is unavailable or denies the command, name the missing capability or report the denial. Pause high-risk execution until independent review is complete. Continue permitted local work and report which review is pending. Wait for the required independent review before passing a commit, push or MR/PR gate or installing or syncing instructions, configuration or hooks to their active location. Do not substitute another model or agent.
+Establish CLI unavailability from the shell checks above or an actual review attempt. Causes include a missing command, failed or non-subscription login, a usage limit, an unavailable model, timeout, or exit without a review result. Report the failed check or invocation and its observed outcome. If the shell itself is unavailable or denies the command, name the missing capability or report the denial. Continue permitted local work and report which review is pending. For work outside a valid waiver, wait for the required independent review before high-risk execution, committing, pushing, opening an MR/PR, or installing or syncing instructions, configuration or hooks to their active location. Do not substitute another model or agent.
 
 ## Keep the reviewed material pinned
 
@@ -50,11 +52,17 @@ Establish CLI unavailability from the shell checks above or an actual review att
 
 ### Before committing or pushing
 
+For material covered by a valid waiver for the commit or push you are about to perform, verify the authorized scope under the shared waiver rule. Apply the review coverage checks below to the remaining material.
+
 - Before committing, compare `git diff --cached` against the final material covered by the review, including any previously unstaged changes or task-owned untracked files now staged.
 - Before pushing, verify that all outgoing commits are covered by completed reviews. Compare against the fetched destination tip, or the intended base for an unpublished branch. Keep unrelated changes out of the commit and push.
 - Staging already reviewed content needs no new review. A completed review covers commit and push while the outgoing content matches the reviewed changes. Reuse the result while the relevant material remains the same and there is no new finding.
 
 ### Before opening an MR or PR
+
+For a waiver that covers opening the MR or PR, verify the target tip and branch diff under the shared waiver rule. If either differs, obtain a new waiver or follow the review steps below.
+
+For work that requires review:
 
 1. Fetch the target branch. Record its tip SHA and the intended source tip SHA. Review `git diff <target-sha>...<source-sha>`.
 2. Recheck both tips after review. Immediately before creating the MR or PR, verify both published tips against the reviewed SHAs using fresh remote refs.
@@ -68,4 +76,4 @@ Establish CLI unavailability from the shell checks above or an actual review att
 - After an instruction or plan edit, re-read the whole affected section and check related requirements and exceptions for consistency.
 - Run at most two rounds per review item by default. If round one requires no fix, close the review once findings are resolved. If it requires fixes, run round two on those fixes and their affected paths. Include the first round's findings, their dispositions and the updated evidence.
 - After round two, apply narrowly scoped fixes to its confirmed findings, run the relevant checks and record the final patch. For ordinary changes, these fixes are covered by the same review item for commit, push and MR verification. High-risk operations follow the separate rule below. Review unrelated or materially expanded changes as a new item. Run another round on the same item only when the user requests it.
-- Any change to the exact high-risk operation or the case 7 material after the last completed round requires completed independent review before execution. If two rounds have already run, hold execution and ask the user to authorize another round. Apply the shared residual-risk rule once the required coverage is established. Running tests or loading a skill alone does not satisfy an independent review requirement.
+- Any change to the exact high-risk operation or the case 7 material after the last completed round requires completed independent review or a new waiver for the changed operation before execution. If two rounds have already run and review is still required, hold execution and ask the user to authorize another round. Apply the shared residual-risk rule once the required coverage is established. Running tests or loading a skill alone does not satisfy an independent review requirement.
