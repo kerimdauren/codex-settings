@@ -25,7 +25,7 @@ In `codex review` or a `codex exec` invocation started with a review request, re
 
 Use only Claude Code CLI with `claude-opus-5-5`, effort `high`, through the Claude subscription. Run `claude auth status` from the temporary review directory outside Git and confirm subscription authentication. Check that API credentials or alternate provider settings do not override it. Never launch Codex to review its own work.
 
-For independent review required by the governing review rules or requested directly by the user, the user authorizes sending the minimum task-scoped material through Claude Code CLI (`claude-opus-5-5`, effort `high`, via the user's Claude subscription) for personal projects the user owns and work projects with documented organizational permission for that transfer. Project and data restrictions always apply. Remove secrets and personal data and exclude any material whose transfer is prohibited. Before each round, check that the input and destination are covered by existing authorization, then proceed without asking again if they are. If a permitted transfer of nonpublic material falls outside the confirmed authorization, obtain approval before sending it.
+Use the standing authorization and data-sharing requirements in the shared Reviewer access rule (`~/.local/share/agent-settings-active/rules/review-procedure.md`) for the Claude Code CLI channel specified above, with tools disabled.
 
 Save the prepared input at an absolute path in `review_input`. From the review directory, run:
 
