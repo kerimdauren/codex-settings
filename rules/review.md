@@ -8,7 +8,7 @@
 4. **Someone else's MR, PR or branch.** When asked in chat to review it, use Claude as a second opinion alongside your own review. Check out the branch in a separate `git worktree` to preserve the user's working tree.
 5. **Incident diagnosis.** Have Claude check the proposed root cause against the evidence before presenting it, proposing a fix based on it, or making the fix.
 6. **Instruction and configuration edits.** Review changes to `AGENTS.md`, `CLAUDE.md`, rules, skills, configuration or hooks, including files outside Git.
-7. **High-risk operations.** Complete independent review before executing production database changes, changes to access permissions, bulk operations, or other work with significant impact or limited rollback options. Review the exact commands or change set, target environment and scope, expected impact, verification steps, and rollback or recovery plan. Reuse an earlier result only if it covered all of these for the operation to be executed. Review again before execution if the commands, change set, or any other reviewed detail changes materially.
+7. **High-risk operations.** Complete independent review before executing production database changes, changes to access permissions, bulk operations, or other work with significant impact or limited rollback options. Review the exact commands or change set, target environment and scope, expected impact, verification steps, and rollback or recovery plan. Reuse an earlier result only if it covered all of these for the operation to be executed. Review again before execution if the commands, change set, or any other reviewed detail changes.
 
 In `codex review` or a `codex exec` invocation started with a review request, review the supplied material yourself without launching another reviewer. A nested reviewer call can create a loop when Claude Code invokes Codex. The independent review requirement for high-risk execution still applies.
 
@@ -18,34 +18,37 @@ In `codex review` or a `codex exec` invocation started with a review request, re
 - For local changes, include the scoped staged diff (`git diff --cached`), the scoped unstaged diff (`git diff`), and the paths and contents of task-owned untracked files. Use task-owned paths or hunks and include relevant callers, contracts or tests when the diff alone is insufficient. For a branch use the pinned SHA comparison below, and for a single commit use `git show <SHA>`.
 - For code, include relevant check results if available. In the review input, ask for concrete failure scenarios in the real flow, including effects on existing callers and data, partial failures, retries, and typical load where they matter. Each finding should explain the trigger, impact, location, and a possible fix. A test gap should identify a regression the current checks would miss.
 - For a plan, include the plan and its constraints. In the review input, ask the reviewer to check how each step's success will be verified and how the plan handles relevant partial failures and recovery. For an incident diagnosis, include the proposed conclusion and supporting evidence. For instructions, include the before/after text and any connected requirements needed to check whether the change preserves them. For a high-risk operation, include all the material required by case 7.
+- Ask for High and Medium findings only, with severity based on impact and likelihood stated separately. Focus on observed or ordinary failure paths. Include a rare scenario when it can corrupt or lose shared or PROD data, expose personal data or secrets, bypass authorization, cause financial loss, or compromise firmware signing or OTA.
 - Provide any missing context Claude identifies before accepting the review.
 
 ## Run the reviewer
 
-Use Claude Code CLI with `claude-fable-5-2`, effort `medium`, through the Claude subscription. Run `claude auth status` from the temporary review directory outside Git and confirm subscription authentication. Check that API credentials or alternate provider settings do not override it. Never launch Codex to review its own work.
+Use only Claude Code CLI with `claude-opus-5-5`, effort `high`, through the Claude subscription. Run `claude auth status` from the temporary review directory outside Git and confirm subscription authentication. Check that API credentials or alternate provider settings do not override it. Never launch Codex to review its own work.
+
+For independent review required by the governing review rules or requested directly by the user, the user authorizes sending the minimum task-scoped material through Claude Code CLI (`claude-opus-5-5`, effort `high`, via the user's Claude subscription) for personal projects the user owns and work projects with documented organizational permission for that transfer. Project and data restrictions always apply. Remove secrets and personal data and exclude any material whose transfer is prohibited. Before each round, check that the input and destination are covered by existing authorization, then proceed without asking again if they are. If a permitted transfer of nonpublic material falls outside the confirmed authorization, obtain approval before sending it.
 
 Save the prepared input at an absolute path in `review_input`. From the review directory, run:
 
 ```sh
 claude -p --safe-mode --strict-mcp-config --tools '' --no-session-persistence \
-  --model claude-fable-5-2 --effort medium \
-  'Review the supplied material. Report concrete problems only, each with file:line where applicable and a fix. Flag missing context that prevents review.' \
+  --model claude-opus-5-5 --effort high \
+  'Review the supplied material. Report concrete High and Medium findings only, each with file:line where applicable and a fix. Flag missing context that prevents review.' \
   < "$review_input"
 ```
 
 The reviewer works from stdin with tools disabled. Wait for its result before passing the review gate. Allow up to 15 minutes and treat a timeout as an unavailable result.
 
-If Claude CLI is unavailable, report why. This includes a missing command, unavailable login, a usage limit, unavailable model, timeout, or an error without a result. Pause high-risk execution until independent review is complete. For other work, use `ponytail:ponytail-review` to review code diffs yourself and do a critical self-review for plans, diagnoses and instruction edits.
+If Claude CLI is unavailable, report why. This includes a missing command, unavailable login, a usage limit, unavailable model, timeout, or an error without a result. Pause high-risk execution until independent review is complete. Continue permitted local work and report which review is pending. Wait for the required independent review before passing a commit, push or MR/PR gate or installing or syncing instructions, configuration or hooks to their active location. Do not substitute another model or agent.
 
 ## Keep the reviewed material pinned
 
 - For Git work, record `git status --porcelain -uall` before and after each review. For local changes, hash the scoped staged and unstaged diffs separately and record the paths and hashes of task-owned untracked files before and after review. For files outside Git, record their hashes before and after review.
 - If a hunk-scoped hash changes, compare the reviewed hunks by content to account for unrelated edits in the same file. Continue through unrelated workspace changes. If the reviewed material changes during review, stop and tell the user.
-- Keep the reviewed patches and file contents available for commit and push verification.
+- Keep the reviewed patches and file contents available for commit and push verification. Include the verified second-round fixes recorded under “Resolve findings and close the review” when comparing the final material.
 
 ### Before committing or pushing
 
-- Before committing, compare `git diff --cached` against the reviewed staged changes and any reviewed unstaged changes or task-owned untracked files now staged.
+- Before committing, compare `git diff --cached` against the final material covered by the review, including any previously unstaged changes or task-owned untracked files now staged.
 - Before pushing, verify that all outgoing commits are covered by completed reviews. Compare against the fetched destination tip, or the intended base for an unpublished branch. Keep unrelated changes out of the commit and push.
 - Staging already reviewed content needs no new review. A completed review covers commit and push while the outgoing content matches the reviewed changes. Reuse the result while the relevant material remains the same and there is no new finding.
 
@@ -53,12 +56,14 @@ If Claude CLI is unavailable, report why. This includes a missing command, unava
 
 1. Fetch the target branch. Record its tip SHA and the intended source tip SHA. Review `git diff <target-sha>...<source-sha>`.
 2. Recheck both tips after review. Immediately before creating the MR or PR, verify both published tips against the reviewed SHAs using fresh remote refs.
-3. If either tip changes, recompute the comparison. Repeat review when the source SHA, the diff, or relevant target context changes. Record the validated target SHA even when the existing review still applies.
+3. If either tip changes, recompute the comparison. Repeat review if the comparison differs from the final material covered by the review or relevant target context changes. Record the validated target SHA even when the existing review still applies.
 
 ## Resolve findings and close the review
 
 - Verify each finding against the code or evidence. Briefly explain rejected findings. Report pre-existing problems outside the touched behavior and leave their fixes outside the task unless authorized.
 - For a confirmed problem, identify the behavior that must hold and check the affected callers, modes and failure paths within scope for the same cause. Prefer a shared fix where those paths already converge. Add a regression check when needed to catch a failure that existing checks would miss.
-- Remove unnecessary code, fix confirmed and actionable findings, and then run the relevant checks.
+- Fix confirmed actionable findings. Prefer removing the cause or reusing an existing mechanism before adding one. Recheck the affected paths and record accepted, rejected and pre-existing findings. Send a confirmed High or Medium risk that remains unresolved to the user for a decision, unless an existing approval explicitly covers it.
 - After an instruction or plan edit, re-read the whole affected section and check related requirements and exceptions for consistency.
-- If anything to be committed or pushed differs from its reviewed version, review the updated material first. Apply the renewed review requirements for changes to the reviewed branch or high-risk operation as well. Running tests or loading a skill alone does not satisfy an independent review requirement.
+- Run at most two rounds per review item by default. If round one requires no fix, close the review once findings are resolved. If it requires fixes, run round two on those fixes and their affected paths. Include the first round's findings, their dispositions and the updated evidence.
+- After round two, apply narrowly scoped fixes to its confirmed findings, run the relevant checks and record the final patch. For ordinary changes, these fixes are covered by the same review item for commit, push and MR verification. High-risk operations follow the separate rule below. Review unrelated or materially expanded changes as a new item. Run another round on the same item only when the user requests it.
+- Any change to the exact high-risk operation or the case 7 material after the last completed round requires completed independent review before execution. If two rounds have already run, hold execution and ask the user to authorize another round. An outstanding risk still requires its own disposition. Running tests or loading a skill alone does not satisfy an independent review requirement.

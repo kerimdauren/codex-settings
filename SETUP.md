@@ -15,7 +15,12 @@ this public Git repository**. It contains repository URLs, relative paths, and
 Bitwarden note names or IDs, but no secret values. `workspace.example.toml` is
 an example only. Default workspace: `~/ai`; override with `CODEX_AI_ROOT`.
 
-### New computer: one command
+### Set up a new computer
+
+Install the shared rules on each computer before starting a Codex session.
+With access to the private repository, follow the [agent-settings setup instructions](https://github.com/kerimdauren/agent-settings#readme)
+and verify that `~/.local/share/agent-settings-active/AGENTS.md` exists.
+The shared installer maintains this file separately from Codex settings sync.
 
 macOS or Debian/Ubuntu, in an interactive Bash or Zsh terminal:
 

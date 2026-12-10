@@ -6,7 +6,7 @@ These rules authorize bounded delegation within the current chat when the tools 
 
 - Delegate a substantial read-only lookup across many files, large logs, or query results when the useful output is a short list of facts with references. Give it a specific question and use an explorer for codebase questions. Keep routine lookups in the main agent and use the facts to make the diagnosis there.
 - Once scope is settled, use workers for independent changes or checks that can progress in parallel. Work is independent when it can proceed without another agent's unfinished result and its edits have an exclusive owner. Start dependent work once its prerequisite is available. Keep short, sequential, or context-heavy work in the main agent.
-- Seek a focused second opinion for a costly conclusion where it adds useful scrutiny. For a bounded code review, use a read-only subagent and choose the reviewer role if the session provides one. Follow the [review rules](review.md), including their restrictions on nested review. A subagent's opinion does not satisfy the independent review gate.
+- Use subject-specific read-only lookups when they help verify a costly conclusion. Use only the reviewer specified in the [review rules](review.md) for independent review, including a bounded code review.
 - Honor the user's explicit delegation, model, and effort instructions. Use the session defaults for routine delegation and override them only when the user or applicable instructions specify the override. Report an unavailable requested role, model, or effort before substituting it.
 
 ## Assign the work
