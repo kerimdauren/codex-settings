@@ -22,6 +22,16 @@ With access to the private repository, follow the [agent-settings setup instruct
 and verify that `~/.local/share/agent-settings-active/AGENTS.md` exists.
 The shared installer maintains this file separately from Codex settings sync.
 
+`coding-standards` is now maintained in `agent-settings`. To upgrade an existing
+machine from an older `codex-settings` checkout safely:
+
+1. Pause scheduled and manual Codex settings sync launch sources (`sync-github-settings.sh` and `workspace.py sync`) through verification, confirm active sync writers have drained, and verify the checkout and destination each writer uses so a running sync cannot recreate the old skill mid-handoff.
+2. Update the effective `CODEX_SETTINGS_CHECKOUT` (default `~/.local/share/codex-settings`) to a revision without `skills/coding-standards`, and confirm `$CODEX_SETTINGS_CHECKOUT/skills/coding-standards` is absent.
+3. Check `~/.agents/skills/coding-standards` before moving anything: if it exists, either migrate it to the managed `$CODEX_HOME/skills/coding-standards` destination (moving the alias to backup and recording its original path), or keep it as an alias and verify/update directly against `~/.agents/skills/coding-standards` (since `sync.py --check` checks `$CODEX_HOME/skills/` separately from `~/.agents/skills/`, and `bootstrap_mac.py` rejects a differing alias on later updates).
+4. Resolve `$CODEX_HOME` (default `~/.codex`) and move — do not copy — any old `$CODEX_HOME/skills/coding-standards` directory out of `$CODEX_HOME/skills/` into a backup directory outside discovery, recording each moved entry's original path (`~/.agents/skills/coding-standards` or `$CODEX_HOME/skills/coding-standards`).
+5. Run `agent-settings/scripts/bootstrap_mac.py` and verify the installed skill at its active destination (`sync.py --check` / `bootstrap_mac.py --dry-run`, or direct tree-hash check if using the `~/.agents` alias). If installation stops before replacing the skill, restore each moved backup entry to its exact original path until the blocker is resolved.
+6. Resume background sync launch sources only after installation and hash verification succeed.
+
 macOS or Debian/Ubuntu, in an interactive Bash or Zsh terminal:
 
 ```bash
