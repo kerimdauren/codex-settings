@@ -2,6 +2,8 @@
 
 ### Before committing or pushing
 
+For a fully qualifying set of [trivial changes](~/.local/share/agent-settings-active/rules/review-procedure.md#trivial-changes), follow the shared self-review and publication checks instead of independent coverage below. Verify the actual staged or outgoing content matches the checked material.
+
 For material covered by a valid waiver for the commit or push you are about to perform, verify the authorized scope under the shared waiver rule. Apply the review coverage checks below to the remaining material.
 
 - Before committing, compare `git diff --cached` against the final material covered by the review, including any previously unstaged changes or task-owned untracked files now staged.
