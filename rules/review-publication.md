@@ -6,7 +6,7 @@ For a fully qualifying set of [trivial changes](~/.local/share/agent-settings-ac
 
 For material covered by a valid waiver for the commit or push you are about to perform, verify the authorized scope under the shared waiver rule. Apply the review coverage checks below to the remaining material.
 
-- Before committing, compare `git diff --cached` against the final material covered by the review, including any previously unstaged changes or task-owned untracked files now staged.
+- Count an exact verified [single local fix](~/.local/share/agent-settings-active/rules/review-procedure.md#single-local-fix) as covered for commit and push only. Before committing, compare `git diff --cached` against the final material covered by the review, including any previously unstaged changes or task-owned untracked files now staged.
 - Before pushing, verify that all outgoing commits are covered by completed reviews. Compare against the fetched destination tip, or the intended base for an unpublished branch. Keep unrelated changes out of the commit and push.
 - Staging already reviewed content needs no new review. A completed review covers commit and push while the outgoing content matches the reviewed changes. Reuse the result while the relevant material remains the same and there is no new finding.
 
