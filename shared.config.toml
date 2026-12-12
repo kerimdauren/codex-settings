@@ -4,6 +4,7 @@ personality = "pragmatic"
 model = "gpt-6.2-sol"
 model_post_turn_compact_threshold_percent = 60
 model_reasoning_effort = "medium"
+developer_instructions = "Delegate only when authorized. For ordinary subagents follow ~/.local/share/agent-settings-active/rules/delegation.md#model-selection. Inherit the parent model and effort by default. Honor explicit choices and required review routes. Escalate failed checks and report availability limits without silent substitution."
 service_tier = "default"
 approvals_reviewer = "auto_review"
 model_provider = "openai"

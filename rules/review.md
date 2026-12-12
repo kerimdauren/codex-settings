@@ -2,11 +2,11 @@
 
 ## When independent review is required
 
-Apply the [shared independent review waiver rule](~/.local/share/agent-settings-active/rules/review-procedure.md#independent-review-waiver) before these review requirements. Run the required reviews below for work outside a valid waiver.
+Apply the [shared independent review waiver rule](~/.local/share/agent-settings-active/rules/review-procedure.md#independent-review-waiver) before these review requirements. Run the required reviews below for work outside a valid waiver. Apply [risk decisions](~/.local/share/agent-settings-active/rules/review-procedure.md#risk-decisions) to review requests, self-review, fixes and closure. Read all matching sections, including publication checks when applicable.
 
-1. **Local code changes.** After finishing the changes in a Git repository and before any commit or push, review the complete task diff, including staged and unstaged changes and task-owned untracked files.
-2. **Implementation plans.** Review before presenting a plan for approval, including plan mode or a plan the user asked for. A short progress checklist needs no review.
-3. **MR or PR creation.** Review the whole branch against its target before creating the MR or PR. Follow the branch verification procedure below.
+1. **Local code changes.** For ordinary intermediate code stages use tests and self-review per the shared procedure. For each risky stage complete independent high-effort review before closure or dependent work. After integrating the whole task in a Git repository and before any commit or push, review the complete task diff, including staged and unstaged changes and task-owned untracked files.
+2. **Implementation plans.** Review all implementation plans before presentation and complex technical decisions before acting, including plan mode or a plan the user asked for. A short progress checklist needs no review.
+3. **MR or PR creation.** Review the whole branch against its target before creating the MR or PR. Follow the [branch verification procedure](review-publication.md).
 4. **Someone else's MR, PR or branch.** When asked in chat to review it, use Claude as a second opinion alongside your own review. Check out the branch in a separate `git worktree` to preserve the user's working tree.
 5. **Incident diagnosis.** Have Claude check the proposed root cause against the evidence before presenting it, proposing a fix based on it, or making the fix.
 6. **Instruction and configuration edits.** Review changes to `AGENTS.md`, `CLAUDE.md`, rules, skills, configuration or hooks, including files outside Git.
@@ -17,15 +17,15 @@ In `codex review` or a `codex exec` invocation started with a review request, re
 ## Prepare the review input
 
 - State the scope and give the reviewer enough surrounding context to assess the behavior. Include line-numbered evidence where useful. Exclude secrets and unrelated changes, and follow project restrictions on sending material to a reviewer.
-- For local changes, include the scoped staged diff (`git diff --cached`), the scoped unstaged diff (`git diff`), and the paths and contents of task-owned untracked files. Use task-owned paths or hunks and include relevant callers, contracts or tests when the diff alone is insufficient. For a branch use the pinned SHA comparison below, and for a single commit use `git show <SHA>`.
+- For local changes, include the scoped staged diff (`git diff --cached`), the scoped unstaged diff (`git diff`), and the paths and contents of task-owned untracked files. Use task-owned paths or hunks and include relevant callers, contracts or tests when the diff alone is insufficient. For a branch use the pinned SHA comparison in [publication checks](review-publication.md), and for a single commit use `git show <SHA>`.
 - For code, include relevant check results if available. In the review input, ask for concrete failure scenarios in the real flow, including effects on existing callers and data, partial failures, retries, and typical load where they matter. Each finding should explain the trigger, impact, location, and a possible fix. A test gap should identify a regression the current checks would miss.
 - For a plan, include the plan and its constraints. In the review input, ask the reviewer to check how each step's success will be verified and how the plan handles relevant partial failures and recovery. For an incident diagnosis, include the proposed conclusion and supporting evidence. For instructions, include the before/after text and any connected requirements needed to check whether the change preserves them. For a high-risk operation, include all the material required by case 7.
-- Ask for High and Medium findings only, with severity based on impact and likelihood stated separately. Focus on observed or ordinary failure paths. Include a rare scenario when it can corrupt or lose shared or PROD data, expose personal data or secrets, bypass authorization, cause financial loss, or compromise firmware signing or OTA.
+- Ask for High and Medium findings, impact and likelihood separately, and include the shared [risk decisions](~/.local/share/agent-settings-active/rules/review-procedure.md#risk-decisions) reporting requirements and exceptions.
 - Provide any missing context Claude identifies before accepting the review.
 
 ## Run the reviewer
 
-Launch the review directly with the local Claude Code CLI from a shell, including inside T3 Code. Use `claude-opus-5-5`, effort `high`, through the Claude subscription. The command below disables tools with `--tools ''`. T3's delegated Claude provider options do not control this launch.
+Launch the review directly with the local Claude Code CLI from a shell, including inside T3 Code. Follow [reciprocal reviews](~/.local/share/agent-settings-active/rules/review-procedure.md#reciprocal-reviews) for risk, timing and unavailability. Use `claude-opus-5-5`, effort `medium` for ordinary and `high` for risky work, through the Claude subscription. The command below disables tools with `--tools ''`. T3's delegated Claude provider options do not control this launch.
 
 From the temporary review directory outside Git, locate the CLI with `command -v claude`. If it is missing from the agent's PATH, check in the user's normal interactive login shell (for example, `"$SHELL" -lic 'command -v claude'`). If the check reports an alias or function, resolve it to the Claude Code executable. If the CLI is found only in that shell, use that shell for the remaining checks and the review command. In the shell that will launch the review, run `claude auth status`, confirm subscription authentication, and check that API credentials or alternate provider settings do not override it. Never launch Codex to review its own work.
 
@@ -34,15 +34,17 @@ Send the redacted task-scoped input through the Claude Code CLI channel above (`
 Once CLI authentication is confirmed and no explicit project or data rule bars the transfer, save the prepared input at an absolute path in `review_input` and run the review command from the temporary review directory:
 
 ```sh
-claude -p --safe-mode --strict-mcp-config --tools '' --no-session-persistence \
-  --model claude-opus-5-5 --effort high \
-  'Review the supplied material. Report concrete High and Medium findings only, each with file:line where applicable and a fix. Flag missing context that prevents review.' \
+# Set review_effort to medium (ordinary) or high (risky) after classification.
+case "$review_effort" in medium|high) ;; *) exit 2 ;; esac
+/usr/bin/timeout -k 5 900 claude -p --safe-mode --strict-mcp-config --tools '' --no-session-persistence \
+  --model claude-opus-5-5 --effort "$review_effort" \
+  'Review the supplied material. Report concrete High and Medium findings plus rare shared or PROD data loss or corruption and personal data exposure at any rating, each with file:line where applicable and a fix. Flag missing context that prevents review.' \
   < "$review_input"
 ```
 
-The reviewer works from stdin with tools disabled. Wait for its result before passing the review gate. Allow up to 15 minutes and treat a timeout as an unavailable result.
+The reviewer works from stdin with tools disabled. Wait for its result before passing the review gate. Allow up to 15 minutes per round. For ordinary work keep the shell session available for completion, yield by 180 seconds and bound each subsequent wait by the remaining time. Send the shared delay update if still running at 180 seconds. Use remaining seconds instead of 900 for any authorized retry. Use an equivalent supervised deadline if /usr/bin/timeout is absent. Reject partial output on timeout or failure. Local invocation errors such as invalid effort do not permit fallback. Correct them within the same round deadline.
 
-Establish CLI unavailability from the shell checks above or an actual review attempt. Causes include a missing command, failed or non-subscription login, a usage limit, an unavailable model, timeout, or exit without a review result. Report the failed check or invocation and its observed outcome. If the shell itself is unavailable or denies the command, name the missing capability or report the denial. Continue permitted local work and report which review is pending. For work outside a valid waiver, wait for the required independent review before high-risk execution, committing, pushing, opening an MR/PR, or installing or syncing instructions, configuration or hooks to their active location. Do not substitute another model or agent.
+Establish CLI unavailability from the shell checks above or an actual review attempt. Causes include a missing command, failed or non-subscription login, a usage limit, an unavailable model, timeout, or exit without a review result. Report the failed check or invocation and its observed outcome. If the shell itself is unavailable or denies the command, name the missing capability or report the denial. Continue permitted local work and report which review is pending. For work outside a valid waiver, wait for the required independent review before high-risk execution, committing, pushing, opening an MR/PR, or installing or syncing instructions, configuration or hooks to their active location. Apply the shared unavailability rule, including its labelled self-review exception only for ordinary local code completion. Do not substitute another model or agent.
 
 ## Keep the reviewed material pinned
 
@@ -50,30 +52,14 @@ Establish CLI unavailability from the shell checks above or an actual review att
 - If a hunk-scoped hash changes, compare the reviewed hunks by content to account for unrelated edits in the same file. Continue through unrelated workspace changes. If the reviewed material changes during review, stop and tell the user.
 - Keep the reviewed patches and file contents available for commit and push verification. Include the verified second-round fixes recorded under “Resolve findings and close the review” when comparing the final material.
 
-### Before committing or pushing
-
-For material covered by a valid waiver for the commit or push you are about to perform, verify the authorized scope under the shared waiver rule. Apply the review coverage checks below to the remaining material.
-
-- Before committing, compare `git diff --cached` against the final material covered by the review, including any previously unstaged changes or task-owned untracked files now staged.
-- Before pushing, verify that all outgoing commits are covered by completed reviews. Compare against the fetched destination tip, or the intended base for an unpublished branch. Keep unrelated changes out of the commit and push.
-- Staging already reviewed content needs no new review. A completed review covers commit and push while the outgoing content matches the reviewed changes. Reuse the result while the relevant material remains the same and there is no new finding.
-
-### Before opening an MR or PR
-
-For a waiver that covers opening the MR or PR, verify the target tip and branch diff under the shared waiver rule. If either differs, obtain a new waiver or follow the review steps below.
-
-For work that requires review:
-
-1. Fetch the target branch. Record its tip SHA and the intended source tip SHA. Review `git diff <target-sha>...<source-sha>`.
-2. Recheck both tips after review. Immediately before creating the MR or PR, verify both published tips against the reviewed SHAs using fresh remote refs.
-3. If either tip changes, recompute the comparison. Repeat review if the comparison differs from the final material covered by the review or relevant target context changes. Record the validated target SHA even when the existing review still applies.
+Before commit, push or opening an MR/PR, read and apply [publication checks](review-publication.md). Hold publication if unavailable.
 
 ## Resolve findings and close the review
 
-- Verify each finding against the code or evidence. Briefly explain rejected findings. Report pre-existing problems outside the touched behavior and leave their fixes outside the task unless authorized.
+- Before triage, fixes or risk acceptance apply [risk decisions](~/.local/share/agent-settings-active/rules/review-procedure.md#risk-decisions). Verify each finding against the code or evidence. Briefly explain rejected findings. Report pre-existing problems outside the touched behavior and leave their fixes outside the task unless authorized.
 - For a confirmed problem, identify the behavior that must hold and check the affected callers, modes and failure paths within scope for the same cause. Prefer a shared fix where those paths already converge. Add a regression check when needed to catch a failure that existing checks would miss.
-- Fix confirmed actionable findings before round two completes. Prefer removing the cause or reusing an existing mechanism before adding one. Recheck the affected paths and record accepted, rejected and pre-existing findings. After two completed rounds, apply the shared review procedure for residual risk before deciding on further edits. Carry unresolved findings into any required second-round request and keep the affected action on hold until review closes. If no second round is required, send confirmed unresolved High or Medium risks to the user for a decision unless an existing approval explicitly covers them.
+- Fix authorized actionable findings before round two completes. Prefer removing the cause or reusing an existing mechanism before adding one. Recheck the affected paths and record accepted, rejected and pre-existing findings. After two completed rounds, apply the shared review procedure for residual risk before deciding on further edits. Carry unresolved findings into any required second-round request and keep the affected action on hold until review closes. If no second round is required, send confirmed unresolved High or Medium risks to the user for a decision unless an existing approval explicitly covers them.
 - After an instruction or plan edit, re-read the whole affected section and check related requirements and exceptions for consistency.
 - Run at most two rounds per review item by default. If round one requires no fix, close the review once findings are resolved. If it requires fixes, run round two on those fixes and their affected paths. Include the first round's findings, their dispositions and the updated evidence.
-- After round two, triage remaining findings from both rounds under the shared residual-risk rule first. If no confirmed High or higher finding remains, accept remaining confirmed Medium or lower findings as residual risks (disclosed in the report and any approval request) and close the review without asking for another round; do not make edits for Medium or lower findings that would invalidate coverage and trigger a third round. Where narrowly scoped post-round-2 fixes are applied to confirmed findings on ordinary changes, run the relevant checks and record the final patch; these fixes stay covered by the same review item for commit, push and MR verification. High-risk operations follow the separate rule below. Review unrelated or materially expanded changes as a new item. Run another round on the same item only when the user requests it.
+- Subject to [risk decisions](~/.local/share/agent-settings-active/rules/review-procedure.md#risk-decisions), apply [shared rounds and coverage](~/.local/share/agent-settings-active/rules/review-procedure.md#review-steps) after round two. Do not change ordinary Medium or lower findings in ways that trigger a third round. Preserve the final patch and checks for covered narrow fixes. Treat materially expanded work as a new item. Further rounds on the same item require a user request.
 - Any change to the exact high-risk operation or the case 7 material after the last completed round requires completed independent review or a new waiver for the changed operation before execution. If two rounds have already run and review is still required, hold execution and ask the user to authorize another round. Apply the shared residual-risk rule once the required coverage is established. Running tests or loading a skill alone does not satisfy an independent review requirement.
