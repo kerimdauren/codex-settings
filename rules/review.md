@@ -36,13 +36,23 @@ Once CLI authentication is confirmed and no explicit project or data rule bars t
 ```sh
 # Set review_effort to medium (ordinary) or high (risky) after classification.
 case "$review_effort" in medium|high) ;; *) exit 2 ;; esac
-/usr/bin/timeout -k 5 900 claude -p --safe-mode --strict-mcp-config --tools '' --no-session-persistence \
+# Set review_deadline once at first launch to $(($(date +%s) + 300)).
+# Supply that same recorded Unix timestamp on every attempt.
+case "${review_deadline-}" in ''|*[!0-9]*|0*) exit 2 ;; esac
+[ "${#review_deadline}" -eq 10 ] || exit 2
+remaining=$((review_deadline - $(date +%s)))
+[ "$remaining" -gt 1 ] && [ "$remaining" -le 300 ] || exit 124
+review_output=$(mktemp ./answer.XXXXXXXX) || exit 2
+review_status=0
+/usr/bin/timeout -s KILL "$((remaining - 1))" claude -p --safe-mode --strict-mcp-config --tools '' --no-session-persistence \
   --model claude-opus-5-5 --effort "$review_effort" \
   'Review the supplied material. For ordinary local code, confirm full scope coverage, give the total distinct finding count before any filtering (include Low, rare and pre-existing issues even when details are withheld), and flag omissions or discrepancies. If there is exactly one actionable defect, also give the location, effect and rationale of every other remark, including Low, so its harmlessness can be verified. Report concrete High and Medium findings in the requested flow, including credible serious harm, shared or PROD data loss or corruption, or personal exposure at any rating, each with file:line where applicable and a fix. Flag missing context that prevents review.' \
-  < "$review_input"
+  < "$review_input" > "$review_output" || review_status=$?
+printf 'Review status %s, private answer %s\n' "$review_status" "$review_output"
+exit "$review_status"
 ```
 
-The reviewer works from stdin with tools disabled. Wait for its result before passing the review gate. Allow up to 15 minutes per round. For ordinary work keep the shell session available for completion, yield by 180 seconds and bound each subsequent wait by the remaining time. Send the shared delay update if still running at 180 seconds. Use remaining seconds instead of 900 for any authorized retry. Use an equivalent supervised deadline if /usr/bin/timeout is absent. Reject partial output on timeout or failure. Local invocation errors such as invalid effort do not permit fallback. Correct them within the same round deadline.
+Apply the shared [review deadline](~/.local/share/agent-settings-active/rules/review-procedure.md#review-deadline) to every round. Run the block in a subshell. Keep the session available, yield by 180 seconds and bound each wait by the remaining budget. Use equivalent process-group supervision if this timeout command is unavailable. Read the fresh answer privately. Claude with tools disabled may emit nothing before completion. On timeout (including a deadline kill), use any available text only as leads and proceed under unavailability. Require successful exit and a complete, timely review for coverage. Correct invocation errors within the same budget without switching reviewers.
 
 Establish CLI unavailability from the shell checks above or an actual review attempt. Causes include a missing command, failed or non-subscription login, a usage limit, an unavailable model, timeout, or exit without a review result. Report the failed check or invocation and its observed outcome. If the shell itself is unavailable or denies the command, name the missing capability or report the denial. Continue permitted local work and report which review is pending. For work outside a valid waiver, wait for the required independent review before high-risk execution, committing, pushing, opening an MR/PR, or installing or syncing instructions, configuration or hooks to their active location. Apply the shared unavailability rule, including its labelled self-review exception only for ordinary local code completion. Do not substitute another model or agent.
 
