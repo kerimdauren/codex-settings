@@ -1,6 +1,6 @@
 # Codex Instructions
 
-At the start of each task, read the [shared instructions](~/.local/share/agent-settings-active/AGENTS.md). Reuse them while the text and scope still apply. Read linked rules before their triggering action. If the shared file is unavailable, report it and pause work that depends on it. Get explicit authorization for PROD access, commits, pushes, opening or merging MRs/PRs, deployments, shared writes, and irreversible actions. Provider and project gates apply.
+At the start of each task, read the [shared instructions](~/.local/share/agent-settings-active/AGENTS.md). Reuse them while the text and scope still apply. Read linked rules before their triggering action. If the shared file is unavailable, report it and pause work that depends on it. Read PROD under the shared PROD reads rule. Get explicit authorization for other PROD access, commits, pushes, opening or merging MRs/PRs, deployments, shared writes, and irreversible actions. Provider and project gates apply.
 
 ## Codex review and delegation
 
